@@ -4,7 +4,7 @@
 
 - `identity`, `notesnook-server` and `sse` run `streetwriters/*:v1.0-beta.52` (were v1.0-beta.46). `monograph` stays on `1.3.1`, still upstream's newest. Upstream's compose file and `.env` are unchanged in this range, so no service or variable was added.
 - **Attachments (beta.52):** downloads are always served as `application/octet-stream` with `Content-Disposition: attachment`, uploads are stored as `application/octet-stream`, and new uploads must be named by the client's hash (letters and digits, 1 to 64 characters). Existing attachments keep the older naming rule and stay reachable. Adding an attachment that was deleted before no longer fails (beta.48).
-- **Identity (beta.49, beta.51):** the keys that sign password-reset and email-confirmation links now live in MongoDB (a new `dataprotection.keys` collection, encrypted with `NOTESNOOK_API_SECRET`), so those links survive a redeploy of `identity`. Email addresses are checked more strictly at signup, suspended accounts cannot reset a password, MFA setup and account recovery are rate-limited per user and client, and forwarded client addresses are trusted only from private or loopback peers. An optional external email check (`EMAIL_VALIDATOR_URL`, `EMAIL_VALIDATOR_SECRET`) is off unless set.
+- **Identity (beta.49, beta.51):** on the opt-in OpenIddict engine (`IDENTITY_ENGINE=openiddict`), the keys that sign password-reset and email-confirmation links now live in MongoDB (a `dataprotection.keys` collection, encrypted with `NOTESNOOK_API_SECRET`), so those links survive a redeploy. This template runs the default engine, which still keeps those keys inside the `identity` container, so a link sent before a redeploy of `identity` stops working, as before; the upgrade check found no `dataprotection.keys` collection. Email addresses are checked more strictly at signup, suspended accounts cannot reset a password, MFA setup and account recovery are rate-limited per user and client, and forwarded client addresses are trusted only from private or loopback peers. An optional external email check (`EMAIL_VALIDATOR_URL`, `EMAIL_VALIDATOR_SECRET`) is off unless set.
 - **Sync and events:** `/health` no longer includes Redis (the full check moved to `/ready`), a Redis outage no longer fails sync, and the events server logs a failed message instead of crashing. This template runs without Redis, as upstream's compose file does, so the `/health` healthchecks are unaffected.
 - Inbox API requests are rate-limited to 60 a minute per client and new inbox API keys need a future expiry or `-1`.
 
@@ -12,9 +12,11 @@
 
 Nothing to change: no variable was added or renamed, and `INSTANCE_NAME` and `DISABLE_SIGNUPS` keep their values.
 
-1. Back up the `mongo` volume. `identity` writes a new `dataprotection.keys` collection on first start, and there is no supported way back to beta.46 without the backup.
+1. Back up the `mongo` volume, as before any upgrade of a beta release.
 2. Redeploy `identity`, `notesnook-server` and `sse` together from this repository's `main`. They talk to each other over the internal WAMP port, so keep them on the same version.
 3. Password-reset or email-confirmation links sent shortly before the upgrade stop working afterwards (they expire after two hours anyway); ask for a new one.
+
+Rehearsed on Railway on 2026-12-02: a one-click deploy of the beta.46 template with an account and an uploaded attachment, then the three services moved to this release on the same volumes. All three healthchecks passed; the account signed in with its password (a wrong one was refused), the old attachment downloaded byte-identical (now as `application/octet-stream` with `Content-Disposition: attachment`), a new upload worked, and an upload named `page.html` was refused with 400. `INSTANCE_NAME` and `DISABLE_SIGNUPS` kept their template defaults.
 
 ## 2026-11-02 — sync server v1.0-beta.46
 
